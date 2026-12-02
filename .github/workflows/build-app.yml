@@ -1,0 +1,45 @@
+name: Build app (fast)
+
+# Only the app, no tests: a fork without Xcode gets its .app here in ~10 minutes.
+# The full Build workflow (all the tests, every target) keeps running on push.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: fast-app
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: cd NotchBuddy && xcodegen
+
+      - name: Build Release (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project NotchBuddy/NotchBuddy.xcodeproj \
+            -scheme NotchBuddy \
+            -configuration Release \
+            -derivedDataPath build \
+            build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log || {
+              # Compiler errors as annotations, readable without downloading the log.
+              grep -E "error:" build.log | sort -u | head -30 | sed 's/^/::error::/'
+              exit 1
+            }
+
+      - name: Upload app (unsigned)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coucou-app-unsigned
+          path: build/Build/Products/Release/Coucou.app
+          if-no-files-found: error
