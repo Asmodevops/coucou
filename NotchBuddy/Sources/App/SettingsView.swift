@@ -568,6 +568,10 @@ struct SettingsView: View {
 
         if shows("general.devices") {
         #if PHONE_LINK
+        // Hidden on a build without iCloud entitlements (an unsigned CI build): the iPhone
+        // link can't work there, and even a toggle would bring a container-holding class
+        // into existence, which traps CloudKit. Signed builds always pass the check.
+        if CloudProbe.linkAvailable {
         GroupBox("iPhone") {
             VStack(alignment: .leading, spacing: 6) {
                 Toggle(String(localized: "iphone.sync.toggle"), isOn: $iPhoneSyncEnabled)
@@ -600,6 +604,7 @@ struct SettingsView: View {
             .padding(6)
         }
             .settingsAnchor("general.iphone")
+        }
         #endif
 
         #if !APPSTORE

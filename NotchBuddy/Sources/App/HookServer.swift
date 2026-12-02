@@ -713,7 +713,9 @@ final class HookServer: @unchecked Sendable {
 
         #if PHONE_LINK
         // The iPhone's "last turn" (prompt, actions, diffs, answer).
-        if !isExternalAgent { TurnRecorder.shared.record(event: name, payload: payload, pillId: agentId) }
+        // linkAvailable first: on a build without iCloud entitlements the recorder never
+        // comes into existence (its CKContainer would trap CloudKit).
+        if CloudProbe.linkAvailable, !isExternalAgent { TurnRecorder.shared.record(event: name, payload: payload, pillId: agentId) }
         #endif
 
         // Waiting permission requests: an event that settles one (its tool finished, or its
@@ -1358,7 +1360,7 @@ final class HookServer: @unchecked Sendable {
         if decision != "ask" { RecapStore.shared.recordDecision(pillId: head.pillId, decision: recapDecision) }
         #if PHONE_LINK
         // The iPhone's turn shows it didn't run, instead of an action that looks done.
-        if recapDecision == "deny" { TurnRecorder.shared.markDenied(pillId: head.pillId, tool: head.tool) }
+        if CloudProbe.linkAvailable, recapDecision == "deny" { TurnRecorder.shared.markDenied(pillId: head.pillId, tool: head.tool) }
         #endif
         removeApproval(id: head.id, answer: json)
         if decision == "plan_change" { ClaudeHost.activate(head.hostApp) }

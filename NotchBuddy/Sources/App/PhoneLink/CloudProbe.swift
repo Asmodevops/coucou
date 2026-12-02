@@ -1,6 +1,7 @@
 #if PHONE_LINK
 import AppKit
 import CloudKit
+import Security
 
 // MARK: - iPhone link
 //
@@ -23,8 +24,26 @@ final class CloudProbe {
     static let zoneID = CKRecordZone.ID(zoneName: "Coucou", ownerName: CKCurrentUserDefaultName)
     private static let subscriptionID = "coucou-zone-mac"
 
-    private let container = CKContainer(identifier: CloudProbe.containerID)
-    private var database: CKDatabase { container.privateCloudDatabase }
+    /// The iCloud container, only when the build carries the iCloud entitlements. A build
+    /// without them (an unsigned CI build) must not create it at all: CloudKit traps
+    /// (EXC_BREAKPOINT at launch) the moment a container asks for a container identifier the
+    /// app doesn't have. Signed builds (Developer ID, App Store) always pass the check.
+    private let container: CKContainer? = CloudProbe.iCloudEntitled
+        ? CKContainer(identifier: CloudProbe.containerID) : nil
+
+    /// Whether this process really carries the iCloud container's entitlements (read from the
+    /// code signature, not from a file — so it sees what the running binary was signed with).
+    private static let iCloudEntitled: Bool = {
+        guard let task = SecTaskCreateFromSelf(nil) else { return false }
+        let value = SecTaskCopyValueForEntitlement(
+            task, "com.apple.developer.icloud-container-identifiers" as CFString, nil)
+        guard let list = (value as? NSArray) as? [String] else { return false }
+        return list.contains(containerID)
+    }()
+
+    /// Whether the iPhone link can work at all in this build: iCloud entitlements present.
+    /// A build without them never touches a CKContainer, so nothing traps at launch.
+    static var linkAvailable: Bool { iCloudEntitled }
 
     private let launchDate = Date()
     private var ready = false
@@ -84,6 +103,10 @@ final class CloudProbe {
 
     private func start() {
         guard !started else { return }
+        guard container != nil else {
+            log("this build has no iCloud entitlements: iPhone sync stays off")
+            return
+        }
         started = true
         #if DEBUG
         let build = "debug"
@@ -131,12 +154,14 @@ final class CloudProbe {
     /// Returns false (and logs why) when iCloud isn't usable yet; retried on the next tick.
     private func prepare() async -> Bool {
         if ready { return true }
+        guard let container else { return false }
         do {
             let status = try await container.accountStatus()
             guard status == .available else {
                 log("iCloud account not available (status \(describe(status))), will retry in 60 s")
                 return false
             }
+            let database = container.privateCloudDatabase
             _ = try await database.modifyRecordZones(saving: [CKRecordZone(zoneID: Self.zoneID)], deleting: [])
             log("zone Coucou ready")
 
@@ -159,7 +184,7 @@ final class CloudProbe {
     // MARK: Ping
 
     private func pingTick() async {
-        guard await prepare() else { return }
+        guard await prepare(), let database = container?.privateCloudDatabase else { return }
         pingCount += 1
         let record = CKRecord(recordType: "Ping",
                               recordID: CKRecord.ID(recordName: UUID().uuidString, zoneID: Self.zoneID))
@@ -196,7 +221,7 @@ final class CloudProbe {
     }
 
     private func fetchChanges(source: String) async {
-        guard ready, !fetching else { return }
+        guard ready, !fetching, let database = container?.privateCloudDatabase else { return }
         fetching = true
         defer { fetching = false }
         do {
