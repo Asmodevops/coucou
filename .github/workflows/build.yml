@@ -221,7 +221,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Coucou-app-unsigned
-          path: build/Build/Products/Release/NotchBuddy.app
+          path: build/Build/Products/Release/Coucou.app
           if-no-files-found: error
 
       - name: Build App Store target (unsigned)
