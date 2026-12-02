@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -207,6 +208,7 @@ jobs:
             -project NotchBuddy/NotchBuddy.xcodeproj \
             -scheme NotchBuddy \
             -configuration Release \
+            -derivedDataPath build \
             build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO 2>&1 | tee build.log || {
@@ -214,6 +216,13 @@ jobs:
               grep -E "error:" build.log | sort -u | head -30 | sed 's/^/::error::/'
               exit 1
             }
+
+      - name: Upload app (unsigned, for forks without Xcode)
+        uses: actions/upload-artifact@v4
+        with:
+          name: Coucou-app-unsigned
+          path: build/Build/Products/Release/NotchBuddy.app
+          if-no-files-found: error
 
       - name: Build App Store target (unsigned)
         run: |

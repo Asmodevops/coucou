@@ -75,6 +75,7 @@ final class IslandWindowController: NSWindowController {
     convenience init() {
         let screen = Self.targetScreen(for: AppState.shared.islandDisplay)
         Self.currentScreen = screen
+        Self.updateStatusInset(for: screen)
         let geometry = Self.restingGeometry(for: screen)
         let nW = geometry.width
         let nH = geometry.height
@@ -256,6 +257,7 @@ final class IslandWindowController: NSWindowController {
     /// Always re-applied, even on the same screen: its menu bar or resolution may have changed.
     private func relocate(to screen: NSScreen) {
         guard let panel = window as? IslandPanel else { return }
+        Self.updateStatusInset(for: screen)
         let geometry = Self.restingGeometry(for: screen)
         notchW = geometry.width
         notchH = geometry.height
@@ -499,7 +501,10 @@ final class IslandWindowController: NSWindowController {
             }
         }
         let inIsland = hoverRect.contains(local)
-        let peek = placement.isCorner && state.mode == .compact && inIsland
+        // The menu bar pill never peeks: hovering it does nothing, only a click opens it.
+        // (Once open, the pointer's comings and goings drive the auto-close as everywhere.)
+        let hoverDrivesFSM = placement != .menuBar || state.mode == .expanded
+        let peek = placement.isCorner && placement != .menuBar && state.mode == .compact && inIsland
         if state.cornerPeek != peek { state.cornerPeek = peek }
 
         // Toggle click-through
@@ -526,16 +531,35 @@ final class IslandWindowController: NSWindowController {
         // (a hover-opened island must not start its close timer while the pointer is on it).
         let previouslyInIsland = wasInIsland
         wasInIsland = inIsland
-        if inIsland && !previouslyInIsland {
-            guard !inAttachDrag else { return }
-            // If in coucou: tell greeting to stay open (tc → infinity)
-            if fsm.state == .coucou {
-                NotificationCenter.default.post(name: .greetingHover, object: nil)
+        if hoverDrivesFSM {
+            if inIsland && !previouslyInIsland {
+                guard !inAttachDrag else { return }
+                // If in coucou: tell greeting to stay open (tc → infinity)
+                if fsm.state == .coucou {
+                    NotificationCenter.default.post(name: .greetingHover, object: nil)
+                }
+                fsm.mouseEntered()
             }
-            fsm.mouseEntered()
+            if !inIsland && previouslyInIsland {
+                fsm.mouseLeft()
+            }
         }
-        if !inIsland && previouslyInIsland {
-            fsm.mouseLeft()
+
+        // Menu bar: the pill's right edge follows the system's menu bar items when they appear
+        // or leave (a recording, a screenshot, the clock). Only while the island is closed and
+        // the pointer is elsewhere, so a change never shifts the pill under a click.
+        if placement == .menuBar && state.mode != .expanded && !inIsland && !inAttachDrag {
+            if let screen = panel.screen ?? NSScreen.screens.first {
+                let inset = screen.auxiliaryTopRightArea?.width ?? IslandPlacement.margin
+                if abs(inset - IslandPlacement.statusRightInset) > 0.5 {
+                    // The inset first: panelOrigin reads it to place the pill's right edge.
+                    IslandPlacement.statusRightInset = inset
+                    let origin = placement.panelOrigin(screen: screen.frame, visible: screen.visibleFrame,
+                                                       panelSize: pf.size)
+                    Self.panelFrame = NSRect(origin: origin, size: pf.size)
+                    panel.setFrame(Self.panelFrame, display: true)
+                }
+            }
         }
 
         // Bot-head hover (love emote)
@@ -544,7 +568,8 @@ final class IslandWindowController: NSWindowController {
         if !overBot && botHovering { botHoverOut() }
         botHovering = overBot
         // The pointer on Mochi (or on the resting island): the line about the Mac shows under it.
-        let vitalsHover = (state.mode == .compact && inIsland) || overBot
+        // Not under the menu bar pill: it would hang into the window below.
+        let vitalsHover = (placement != .menuBar && state.mode == .compact && inIsland) || overBot
         if MachineVitals.shared.hovered != vitalsHover { MachineVitals.shared.hovered = vitalsHover }
         if botHovering {
             let m = NSEvent.mouseLocation
@@ -1114,6 +1139,9 @@ final class IslandWindowController: NSWindowController {
         NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
             guard let self else { return event }
             MainActor.assumeIsolated {
+                // In the menu bar the right-click is the pill's own menu (the app's status
+                // item is hidden there): no wardrobe.
+                guard self.state.islandPlacement != .menuBar else { return }
                 guard self.wasInIsland, self.isBotHit(event.locationInWindow) else { return }
                 guard !self.state.mochiOnDesktop else { return }
                 if self.state.mode == .expanded && self.state.view == .wardrobe {
@@ -1543,14 +1571,17 @@ final class IslandWindowController: NSWindowController {
     }
 
     /// Where Mochi leaves from and flies back to (a square of side `s`): the top centre at the
-    /// notch, the resting island in a corner.
+    /// notch, the resting island in a corner, the pill in the menu bar.
     static func homeOrigin(size s: CGFloat) -> NSPoint {
         let app = AppState.shared
         guard app.islandPlacement.isCorner else {
             let f = islandScreen().frame
             return NSPoint(x: f.midX - s / 2, y: f.maxY - s)
         }
-        let r = islandScreenRect(size: CGSize(width: IslandPlacement.tile, height: IslandPlacement.tile))
+        let rest = app.islandPlacement.isMenuBar
+            ? CGSize(width: IslandPlacement.pillWidth, height: app.notchHeight)
+            : CGSize(width: IslandPlacement.tile, height: IslandPlacement.tile)
+        let r = islandScreenRect(size: rest)
         return NSPoint(x: r.midX - s / 2, y: r.midY - s / 2)
     }
 
@@ -1561,6 +1592,15 @@ final class IslandWindowController: NSWindowController {
         return IslandScreenGeometry(screenWidth: screen.frame.width, safeAreaTop: 0,
                                     auxiliaryLeftWidth: nil, auxiliaryRightWidth: nil,
                                     menuBarHeight: NSStatusBar.system.thickness)
+    }
+
+    /// The menu bar pill ends where the system's menu bar items begin (clock, Wi-Fi, Control
+    /// Centre…): remember how wide they are on `screen` (`NSScreen.auxiliaryTopRightArea`),
+    /// `IslandPlacement.panelOrigin` reads it. Called on every relocate and, in the menu bar
+    /// placement, from the poll (the icons come and go: a screenshot, a recording, the clock).
+    static func updateStatusInset(for screen: NSScreen) {
+        let inset = screen.auxiliaryTopRightArea?.width ?? IslandPlacement.margin
+        if abs(inset - IslandPlacement.statusRightInset) > 0.01 { IslandPlacement.statusRightInset = inset }
     }
 
     static func islandScreen() -> NSScreen {
@@ -2244,11 +2284,17 @@ func islandSize(mode: IslandMode, view: IslandView,
                 progress: Double = 0,
                 nw: CGFloat = IslandConst.notchWidth,
                 nh: CGFloat = IslandConst.notchHeight) -> (CGFloat, CGFloat) {
-    let corner = IslandPlacement.current.isCorner
+    let placement = IslandPlacement.current
+    let corner = placement.isCorner
     switch mode {
     // In a corner, resting or compact: a square tile with Mochi alone.
-    case .hidden:   return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw, nh)
-    case .compact:  return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw + 160, nh)
+    // In the menu bar: a small pill with Mochi alone (its height follows the menu bar).
+    case .hidden:
+        if placement == .menuBar { return (IslandPlacement.pillWidth, nh) }
+        return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw, nh)
+    case .compact:
+        if placement == .menuBar { return (IslandPlacement.pillWidth, nh) }
+        return corner ? (IslandPlacement.tile, IslandPlacement.tile) : (nw + 160, nh)
     case .expanded:
         if corner && view == .overview {
             let s = MailLayout.detailHeight != nil ? IslandPlacement.homeReadingSize : IslandPlacement.homeSize

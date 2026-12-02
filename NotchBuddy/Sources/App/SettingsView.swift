@@ -407,10 +407,11 @@ struct SettingsView: View {
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                // The notch or a corner of the screen (IslandPlacement), both builds.
+                // The notch, a corner of the screen, or the menu bar (IslandPlacement), both builds.
                 Picker(String(localized: "island.position"), selection: $state.islandPlacement) {
                     Text("island.position.notch").tag(IslandPlacement.notch)
                     Divider()
+                    Text("island.position.menu-bar").tag(IslandPlacement.menuBar)
                     Text("island.position.top-left").tag(IslandPlacement.topLeft)
                     Text("island.position.top-right").tag(IslandPlacement.topRight)
                     Text("island.position.bottom-left").tag(IslandPlacement.bottomLeft)

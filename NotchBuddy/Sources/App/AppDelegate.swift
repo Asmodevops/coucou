@@ -5,6 +5,9 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
+    /// The pill in the menu bar (IslandPlacement.menuBar) replaces this icon: hidden then,
+    /// Coucou's presence is the pill itself (its right-click menu shows the same actions).
+    private var placementWatch: AnyCancellable?
     private(set) var islandController: IslandWindowController?
     private var demoMenuItem: NSMenuItem?
     #if !APPSTORE
@@ -159,6 +162,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
         statusItem?.menu = menu
+        statusItem?.isVisible = AppState.shared.islandPlacement != .menuBar
+        placementWatch = AppState.shared.$islandPlacement
+            .removeDuplicates()
+            .receive(on: RunLoop.main)
+            .sink { [weak self] placement in
+                MainActor.assumeIsolated { self?.statusItem?.isVisible = placement != .menuBar }
+            }
 
         #if !APPSTORE
         updateHintWatch = MacUpdater.shared.$hintActive
@@ -210,7 +220,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         else { DemoEngine.shared.start() }
     }
 
-    @objc private func openIsland() {
+    /// Also sent from the menu bar pill's right-click menu (the placement hides this icon).
+    @objc func openIsland() {
         islandController?.fsm.openedExternally()
         islandController?.expand(to: .overview)
     }

@@ -17,6 +17,9 @@ struct IslandRootView: View {
                 IslandContainer(state: state)
                     .padding(.horizontal, IslandPlacement.side)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: placement.alignment)
+                    // In the menu bar, right-clicking the closed pill: the few actions the
+                    // app's own menu bar icon would show (it is hidden then).
+                    .modifier(MenuBarPillMenu(enabled: placement.isMenuBar && state.mode != .expanded))
                 // Mochi over it, in a box fixed at the same corner of the panel: nothing around
                 // him moves while the island grows, so he only follows his own spring (inside the
                 // growing island, its frame and his box were each rounded to the pixel on their
@@ -65,9 +68,28 @@ extension IslandPlacement {
         switch self {
         case .notch:       return .top
         case .topLeft:     return .topLeading
-        case .topRight:    return .topTrailing
+        case .topRight, .menuBar: return .topTrailing
         case .bottomLeft:  return .bottomLeading
         case .bottomRight: return .bottomTrailing
+        }
+    }
+}
+
+/// In the menu bar placement, right-clicking the closed pill shows the few actions the app's
+/// own menu bar icon would (that icon is hidden then, the pill is Coucou's whole presence).
+struct MenuBarPillMenu: ViewModifier {
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.contextMenu {
+                Button(String(localized: "Open Coucou")) { (NSApp.delegate as? AppDelegate)?.openIsland() }
+                Button(String(localized: "Settings…")) { (NSApp.delegate as? AppDelegate)?.openSettings() }
+                Divider()
+                Button(String(localized: "Quit"), role: .destructive) { NSApp.terminate(nil) }
+            }
+        } else {
+            content
         }
     }
 }
@@ -299,9 +321,11 @@ struct IslandContainer: View {
         }
     }
 
-    /// The island's corner radius: in a screen corner, resting or compact, a round tile.
+    /// The island's corner radius: in a screen corner, resting or compact, a round tile;
+    /// in the menu bar, a capsule pill (its corners are half its height).
     private func islandCorner(_ mode: IslandMode) -> CGFloat {
         if mode == .expanded { return IslandConst.expandedCorner }
+        if state.islandPlacement == .menuBar { return IslandPlacement.pillHeight / 2 }
         return state.islandPlacement.isCorner ? IslandPlacement.tileCorner : IslandConst.roundedCorner
     }
 
@@ -500,6 +524,11 @@ struct BotPlacement: View {
 func botPosition(mode: IslandMode, view: IslandView, islandW: CGFloat, islandH: CGFloat, uploadProgress: Double, hasNotch: Bool = true) -> (CGFloat, CGFloat, CGFloat, Double) {
     let resting = IslandRestingLayout(width: islandW, height: islandH)
     let placement = IslandPlacement.current
+    if placement == .menuBar, mode != .expanded {
+        // The menu bar pill: Mochi alone, small, in its middle (his height follows the pill's).
+        let d = min(18, max(0, islandH - 6))
+        return (islandW / 2, islandH / 2 - 1, d, 1)
+    }
     if placement.isCorner {
         switch mode {
         // The corner tile: Mochi alone, big, in its middle.

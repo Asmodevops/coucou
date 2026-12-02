@@ -3,18 +3,22 @@ import Foundation
 import CoreGraphics
 #endif
 
-/// Where the island lives: at the notch (top centre), or in one of the screen's four corners.
-/// In a corner it is a small floating pill that opens from its corner, downwards from the top
-/// corners (just under the menu bar), upwards from the bottom ones (just above the Dock).
+/// Where the island lives: at the notch (top centre), in one of the screen's four corners, or
+/// in the menu bar (a small pill flush under the icons, right where they start). In a corner it
+/// is a small floating pill that opens from its corner, downwards from the top corners (just
+/// under the menu bar), upwards from the bottom ones (just above the Dock). The menu bar is a
+/// top corner without its margins: the pill touches the menu bar's bottom edge and its right
+/// edge sits against the system icons; it opens downwards from there, on a click only.
 ///
 /// Pure geometry (tested by scripts/test-island-placement.sh). AppKit coordinates: y goes up.
 enum IslandPlacement: String, CaseIterable, Sendable {
-    case notch, topLeft, topRight, bottomLeft, bottomRight
+    case notch, topLeft, topRight, bottomLeft, bottomRight, menuBar
 
     var isCorner: Bool { self != .notch }
+    var isMenuBar: Bool { self == .menuBar }
     var isBottom: Bool { self == .bottomLeft || self == .bottomRight }
     var isLeft: Bool { self == .topLeft || self == .bottomLeft }
-    var isRight: Bool { self == .topRight || self == .bottomRight }
+    var isRight: Bool { self == .topRight || self == .bottomRight || self == .menuBar }
 
     /// Room the corner island keeps from the screen's edges (inside the visible frame).
     static let margin: CGFloat = 10
@@ -26,6 +30,12 @@ enum IslandPlacement: String, CaseIterable, Sendable {
     /// The resting island in a corner: a square tile with rounded corners, Mochi alone in it.
     static let tile: CGFloat = 60
     static let tileCorner: CGFloat = 18
+    /// The resting island in the menu bar: a small pill, Mochi alone in it. Its height is the
+    /// resting bar's (`IslandScreenGeometry.noNotchHeight`, at most the menu bar's thickness),
+    /// which the views already carry as the notch height.
+    static let pillWidth: CGFloat = 48
+    /// The pill's height as the drop target previews it (the real one follows the menu bar).
+    static let pillHeight: CGFloat = 24
     /// Hovering the tile: the other pills come out of it one after the other, as small tiles
     /// along the screen's edge (the size of each, and the room between two).
     static let bubble: CGFloat = 40
@@ -48,6 +58,10 @@ enum IslandPlacement: String, CaseIterable, Sendable {
 
     /// The placement the views read without reaching AppState (set by AppState.islandPlacement).
     nonisolated(unsafe) static var current: IslandPlacement = .notch
+    /// Width the system's menu bar items (clock, Wi-Fi, Control Centre…) take at the right of
+    /// the menu-bar screen (`NSScreen.auxiliaryTopRightArea`), set by the window controller.
+    /// The menu bar pill's right edge sits against them. Falls back to the corner margin.
+    nonisolated(unsafe) static var statusRightInset: CGFloat = margin
 
     /// The centre of the circle the other Mochis sit on, in an open island of `size`, in the
     /// island's own coordinates (y down): near its corner.
@@ -88,7 +102,7 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         let c = cornerArcCenter(in: size), r = Self.arcRadius
         // Angles (degrees, y down): the quarter facing away from the corner.
         let (from, to): (Double, Double) = switch self {
-        case .topRight: (180, 90)
+        case .topRight, .menuBar: (180, 90)
         case .topLeft: (0, 90)
         case .bottomRight: (180, 270)
         case .bottomLeft: (0, -90)
@@ -110,7 +124,10 @@ enum IslandPlacement: String, CaseIterable, Sendable {
             return CGRect(x: screen.midX - 100, y: screen.maxY - 34, width: 200, height: 34)
         }
         let o = panelOrigin(screen: screen, visible: visible, panelSize: panelSize)
-        return islandRect(panelSize: panelSize, size: CGSize(width: Self.tile, height: Self.tile))
+        let size = isMenuBar
+            ? CGSize(width: Self.pillWidth, height: Self.pillHeight)
+            : CGSize(width: Self.tile, height: Self.tile)
+        return islandRect(panelSize: panelSize, size: size)
             .offsetBy(dx: o.x, dy: o.y)
     }
 
@@ -124,6 +141,12 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         case .topRight:    return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.maxY - m - panelSize.height)
         case .bottomLeft:  return CGPoint(x: visible.minX + m - s, y: visible.minY + m)
         case .bottomRight: return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.minY + m)
+        case .menuBar:
+            // Held by the top right, without the corner's margins: the panel's top edge is the
+            // menu bar's bottom edge, and the island inside (held by the panel's top right,
+            // `side` from the edge) ends where the system's menu bar items begin.
+            return CGPoint(x: screen.maxX - Self.statusRightInset + s - panelSize.width,
+                           y: visible.maxY - panelSize.height)
         }
     }
 
