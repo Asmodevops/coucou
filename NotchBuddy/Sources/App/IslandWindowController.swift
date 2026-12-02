@@ -54,6 +54,11 @@ final class IslandWindowController: NSWindowController {
     private var attachDragStart: NSPoint? = nil
     private var pendingIslandClick = false   // any island click → expand on mouseUp
     private var inAttachDrag = false
+    // Menu bar pill: ⌘-drag slides it along the menu bar and the place is remembered.
+    // (macOS 26+ no longer tells where its menu bar items end — aux areas are nil, status
+    // items are no longer windows — so the spot across the icons is the user's to pick.)
+    private var pillDragStartX: CGFloat? = nil
+    private var pillDragStartInset: CGFloat = 0
     private var dragGhostPanel: NSPanel? = nil
     private var dragGhostSize: CGFloat = 0
     private var ghostCurrentOrigin: NSPoint = .zero
@@ -274,6 +279,8 @@ final class IslandWindowController: NSWindowController {
                                                        panelSize: size)
         Self.panelFrame = NSRect(origin: origin, size: size)
         panel.setFrame(Self.panelFrame, display: true)
+        // Open in the menu bar: the panel just landed on its closed home — drop it under the bar.
+        syncMenuBarPanel()
         // notchWidth/hasNotch are not @Published: tell the views to resize the island.
         NotificationCenter.default.post(name: .islandScreenChanged, object: nil)
         state.objectWillChange.send()
@@ -508,7 +515,7 @@ final class IslandWindowController: NSWindowController {
         if state.cornerPeek != peek { state.cornerPeek = peek }
 
         // Toggle click-through
-        let shouldAcceptMouse = inIsland || inAttachDrag || attachDragStart != nil
+        let shouldAcceptMouse = inIsland || inAttachDrag || attachDragStart != nil || pillDragStartX != nil
         if panel.ignoresMouseEvents == shouldAcceptMouse {
             panel.ignoresMouseEvents = !shouldAcceptMouse
             if shouldAcceptMouse, let cv = panel.contentView {
@@ -546,9 +553,11 @@ final class IslandWindowController: NSWindowController {
         }
 
         // Menu bar: the pill's right edge follows the system's menu bar items when they appear
-        // or leave (a recording, a screenshot, the clock). Only while the island is closed and
-        // the pointer is elsewhere, so a change never shifts the pill under a click.
-        if placement == .menuBar && state.mode != .expanded && !inIsland && !inAttachDrag {
+        // or leave (a recording, a screenshot, the clock) — but never once the user picked the
+        // pill's place with a ⌘-drag. Only while the island is closed and the pointer is
+        // elsewhere, so a change never shifts the pill under a click.
+        if placement == .menuBar && state.mode != .expanded && !inIsland && !inAttachDrag
+            && !Self.menuBarPlaceSaved {
             if let screen = panel.screen ?? NSScreen.screens.first {
                 let inset = screen.auxiliaryTopRightArea?.width ?? IslandPlacement.margin
                 if abs(inset - IslandPlacement.statusRightInset) > 0.5 {
@@ -681,6 +690,57 @@ final class IslandWindowController: NSWindowController {
             if fsm.isHeldOpen?() != true { state.isPinned = false }
             HookServer.shared.restoreAlertFocus()
         }
+        syncMenuBarPanel()
+    }
+
+    /// In the menu bar placement the panel carries two vertical homes: island closed, its top
+    /// edge is the resting pill's own — the pill sits inside the menu bar row (a capsule among
+    /// the icons, IslandPlacement.panelOrigin); island open, the panel drops by the bar's
+    /// height, so the island hangs under the bar instead of covering the icons. Only the
+    /// origin moves, and only between closed and open — a small hop, read as the pill leaving
+    /// the bar and unfolding under it.
+    private func syncMenuBarPanel() {
+        guard let panel = window as? IslandPanel, state.islandPlacement == .menuBar else { return }
+        let screen = Self.islandScreen()
+        var origin = state.islandPlacement.panelOrigin(screen: screen.frame, visible: screen.visibleFrame,
+                                                       panelSize: Self.panelFrame.size)
+        if state.mode == .expanded {
+            origin.y = screen.visibleFrame.maxY - Self.panelFrame.height
+        }
+        guard origin != panel.frame.origin else { return }
+        Self.panelFrame = NSRect(origin: origin, size: Self.panelFrame.size)
+        panel.setFrame(Self.panelFrame, display: true)
+    }
+
+    /// The pill follows the pointer while it is ⌘-dragged: the inset from the screen's right
+    /// edge grows as the pointer goes left, and the panel (whose trailing edge holds the
+    /// island) moves along. Clamped so the pill never leaves the menu bar.
+    private func slidePill(toX x: CGFloat, startX: CGFloat) {
+        let screen = Self.islandScreen()
+        let inset = pillDragStartInset + (startX - x)
+        let maxInset = screen.frame.maxX - IslandPlacement.pillWidth - 80
+        IslandPlacement.statusRightInset = min(maxInset, max(60, inset))
+        moveMenuBarPanel()
+    }
+
+    /// The place the pill was ⌘-dragged to wins over every automatic measurement (the system
+    /// no longer tells where its menu bar items end): saved in defaults, read on each launch.
+    private func persistPillDrag(toX x: CGFloat, startX: CGFloat) {
+        slidePill(toX: x, startX: startX)
+        pillDragStartX = nil
+        UserDefaults.standard.set(Double(IslandPlacement.statusRightInset), forKey: "menuBarInset")
+        NotificationCenter.default.post(name: .triggerEmote, object: BotEmote.happy)
+    }
+
+    /// Moves the panel to the placement's current origin, size untouched: the menu bar pill is
+    /// held by the panel's trailing edge, so moving the panel moves the pill.
+    private func moveMenuBarPanel() {
+        guard let panel = window as? IslandPanel, state.islandPlacement == .menuBar else { return }
+        let screen = Self.islandScreen()
+        let origin = state.islandPlacement.panelOrigin(screen: screen.frame, visible: screen.visibleFrame,
+                                                       panelSize: Self.panelFrame.size)
+        Self.panelFrame = NSRect(origin: origin, size: Self.panelFrame.size)
+        panel.setFrame(Self.panelFrame, display: true)
     }
 
     func expand(to view: IslandView) {
@@ -1029,6 +1089,14 @@ final class IslandWindowController: NSWindowController {
                 self.hoverTimer?.cancel()
                 self.botHoverTimer?.cancel()
                 self.botHovering = false
+                // ⌘ on the menu bar pill: slide it along the bar instead of opening it.
+                if self.state.islandPlacement == .menuBar, self.state.mode != .expanded,
+                   event.modifierFlags.contains(.command) {
+                    self.pillDragStartX = NSEvent.mouseLocation.x
+                    self.pillDragStartInset = IslandPlacement.statusRightInset
+                    self.pendingIslandClick = false
+                    return
+                }
                 // Drag only starts when clicking directly on the bot head
                 guard self.isBotHit(event.locationInWindow) else { return }
                 // Notch Mochi is invisible when on desktop — no drag, no slap
@@ -1043,6 +1111,11 @@ final class IslandWindowController: NSWindowController {
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseDragged) { [weak self] event in
             guard let self else { return event }
             MainActor.assumeIsolated {
+                // The menu bar pill being slid along the bar follows the pointer.
+                if let startX = self.pillDragStartX {
+                    self.slidePill(toX: NSEvent.mouseLocation.x, startX: startX)
+                    return
+                }
                 guard let start = self.attachDragStart, !self.inAttachDrag else { return }
                 let m = NSEvent.mouseLocation
                 guard hypot(m.x - start.x, m.y - start.y) > 3 else { return }
@@ -1113,6 +1186,11 @@ final class IslandWindowController: NSWindowController {
         NSEvent.addLocalMonitorForEvents(matching: .leftMouseUp) { [weak self] event in
             guard let self else { return event }
             MainActor.assumeIsolated {
+                // The menu bar pill was slid: remember its place, no open on mouseUp.
+                if let startX = self.pillDragStartX {
+                    self.persistPillDrag(toX: NSEvent.mouseLocation.x, startX: startX)
+                    return
+                }
                 let hadPendingClick = self.pendingIslandClick
                 let wasDragging     = self.inAttachDrag
                 self.pendingIslandClick = false
@@ -1132,8 +1210,13 @@ final class IslandWindowController: NSWindowController {
             }
             return event
         }
-        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { _ in
+        NSEvent.addGlobalMonitorForEvents(matching: .leftMouseUp) { [weak self] _ in
             finishDrag()
+            // The menu bar pill slid and let go outside the panel: same save as the local path.
+            Task { @MainActor [weak self] in
+                guard let self, let startX = self.pillDragStartX else { return }
+                self.persistPillDrag(toX: NSEvent.mouseLocation.x, startX: startX)
+            }
         }
 
         NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
@@ -1598,9 +1681,20 @@ final class IslandWindowController: NSWindowController {
     /// Centre…): remember how wide they are on `screen` (`NSScreen.auxiliaryTopRightArea`),
     /// `IslandPlacement.panelOrigin` reads it. Called on every relocate and, in the menu bar
     /// placement, from the poll (the icons come and go: a screenshot, a recording, the clock).
+    /// A place the user ⌘-dragged the pill to wins over all of it (macOS 26+ keeps its menu
+    /// bar items' width to itself: the aux areas come back nil, so measuring often fails).
     static func updateStatusInset(for screen: NSScreen) {
+        if let saved = UserDefaults.standard.object(forKey: "menuBarInset") as? Double {
+            IslandPlacement.statusRightInset = CGFloat(saved)
+            return
+        }
         let inset = screen.auxiliaryTopRightArea?.width ?? IslandPlacement.margin
         if abs(inset - IslandPlacement.statusRightInset) > 0.01 { IslandPlacement.statusRightInset = inset }
+    }
+
+    /// Whether the pill's place along the menu bar is the user's (⌘-dragged, saved once).
+    static var menuBarPlaceSaved: Bool {
+        UserDefaults.standard.object(forKey: "menuBarInset") != nil
     }
 
     static func islandScreen() -> NSScreen {

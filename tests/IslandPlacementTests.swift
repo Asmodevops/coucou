@@ -75,31 +75,30 @@ enum IslandPlacementTests {
         let t = IslandPlacement.bottomRight.dropTarget(screen: screen, visible: visible, panelSize: panel)
         precondition(t == CGRect(x: 1442, y: 80, width: 60, height: 60), "\(t)")
 
-        // Menu bar: the pill hangs flush under the menu bar, its right edge where the system's
-        // menu bar items begin (IslandPlacement.statusRightInset). Its open island fills the
-        // same top right, also flush under the bar.
+        // Menu bar: the pill sits INSIDE the menu bar row, centred in it, its right edge where
+        // the system's menu bar items begin (IslandPlacement.statusRightInset). The open
+        // island hangs below the bar — the controller drops the panel for it (not geometry).
         IslandPlacement.statusRightInset = 260
         let m = IslandPlacement.menuBar
         let mo = m.panelOrigin(screen: screen, visible: visible, panelSize: panel)
-        precondition(mo.y == visible.maxY - panel.height, "\(mo): top edge at the menu bar")
+        let barH = max(IslandPlacement.pillHeight, screen.maxY - visible.maxY)   // 33 here
+        let pillTop = screen.maxY - (barH - IslandPlacement.pillHeight) / 2
+        precondition(mo.y == pillTop - panel.height, "\(mo): the pill's top is the panel's")
         let pill = m.islandRect(panelSize: panel, size: CGSize(width: IslandPlacement.pillWidth, height: IslandPlacement.pillHeight))
             .offsetBy(dx: mo.x, dy: mo.y)
         precondition(pill.maxX == screen.maxX - 260, "\(pill): right edge against the menu bar items")
-        precondition(pill.maxY == visible.maxY, "\(pill): touches the menu bar's bottom edge")
-        let mOpen = m.islandRect(panelSize: panel, size: open).offsetBy(dx: mo.x, dy: mo.y)
-        precondition(mOpen.maxX == screen.maxX - 260 && mOpen.maxY == visible.maxY, "\(mOpen)")
+        precondition(pill.maxY == pillTop, "\(pill): centred inside the menu bar row")
+        precondition(pill.minY > visible.maxY || barH == IslandPlacement.pillHeight, "\(pill): inside the bar")
         precondition(m.isMenuBar && m.isCorner && m.isRight && !m.isBottom && !m.isLeft)
         let mTarget = m.dropTarget(screen: screen, visible: visible, panelSize: panel)
         precondition(mTarget == CGRect(x: screen.maxX - 260 - IslandPlacement.pillWidth,
-                                       y: visible.maxY - IslandPlacement.pillHeight,
+                                       y: pillTop - IslandPlacement.pillHeight,
                                        width: IslandPlacement.pillWidth, height: IslandPlacement.pillHeight), "\(mTarget)")
         // Mochi and his circle, open in the menu bar: like the top right corner, facing inwards.
         let mc = m.cornerBotCenter(in: home)
         precondition(mc == IslandPlacement.topRight.cornerBotCenter(in: home))
         let mPts = m.arcPoints(count: 4, in: home)
         precondition(mPts == IslandPlacement.topRight.arcPoints(count: 4, in: home))
-        // The menu bar never comes from a drop: it is chosen in Settings only.
-        precondition(IslandPlacement.allCases.contains { $0 == .menuBar })
         IslandPlacement.statusRightInset = IslandPlacement.margin
         print("IslandPlacement tests: all passed")
     }

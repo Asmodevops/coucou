@@ -137,10 +137,13 @@ struct IslandContainer: View {
                 // away with the Space on a desktop swipe, while the real notch stays.
                 .fill(Color.black.opacity(state.mode == .hidden && state.hasNotch ? 0 : 1))
                 // Floating in a corner: a thin edge and a shadow lift it off the desktop.
+                // In the menu bar a touch more edge: a black capsule on a dark bar.
                 .overlay(
                     IslandShape(width: islandWidth, height: islandHeight,
                                 cornerRadius: cornerRadius, topRadius: islandTopRadius)
-                        .stroke(Color.white.opacity(state.islandPlacement.isCorner ? 0.09 : 0), lineWidth: 1)
+                        .stroke(Color.white.opacity(
+                            state.islandPlacement == .menuBar ? 0.2 :
+                            state.islandPlacement.isCorner ? 0.09 : 0), lineWidth: 1)
                 )
                 .shadow(color: .black.opacity(state.islandPlacement.isCorner ? 0.45 : 0), radius: 14, y: 6)
 

@@ -75036,97 +75036,97 @@
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "في الزاوية، يطفو Coucou فوق سطح المكتب ويُفتح من هناك. يمكنك أيضًا سحب Mochi قرب زاوية من الشاشة، أو إعادته إلى أعلى الوسط. وفي شريط القوائم يُفتح بالنقر."
+            "value" : "في الزاوية، يطفو Coucou فوق سطح المكتب ويُفتح من هناك. يمكنك أيضًا سحب Mochi قرب زاوية من الشاشة، أو إعادته إلى أعلى الوسط. وفي شريط القوائم يُفتح بالنقر. اضغط ⌘ واسحب الحبة على امتداد شريط القوائم لاختيار مكانها."
           }
         },
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "কোণে থাকলে Coucou আপনার ডেস্কটপের উপর ভাসে এবং সেখান থেকেই খোলে। Mochi-কে স্ক্রিনের কোনো কোণের কাছে টেনে আনতে পারেন, অথবা আবার উপরের মাঝখানে নিতে পারেন। মেনু বারে ক্লিক করলেই খোলে।"
+            "value" : "কোণে থাকলে Coucou আপনার ডেস্কটপের উপর ভাসে এবং সেখান থেকেই খোলে। Mochi-কে স্ক্রিনের কোনো কোণের কাছে টেনে আনতে পারেন, অথবা আবার উপরের মাঝখানে নিতে পারেন। মেনু বারে ক্লিক করলেই খোলে। ⌘ চেপে ধরে মেনু বার বরাবর পিলটি টেনে জায়গা বেছে নাও।"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In einer Ecke schwebt Coucou über deinem Schreibtisch und öffnet sich von dort. Du kannst Mochi auch in die Nähe einer Bildschirmecke ziehen oder zurück nach oben in die Mitte. In der Menüleiste öffnet ein Klick ihn."
+            "value" : "In einer Ecke schwebt Coucou über deinem Schreibtisch und öffnet sich von dort. Du kannst Mochi auch in die Nähe einer Bildschirmecke ziehen oder zurück nach oben in die Mitte. In der Menüleiste öffnet ein Klick ihn. Halte ⌘ und zieh die Pille längs der Menüleiste, um ihren Platz zu wählen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In a corner, Coucou floats over your desktop and opens from there. You can also drag Mochi near a corner of the screen, or back to the top centre. In the menu bar, a click opens it."
+            "value" : "In a corner, Coucou floats over your desktop and opens from there. You can also drag Mochi near a corner of the screen, or back to the top centre. In the menu bar, a click opens it. Hold ⌘ and drag the pill along the menu bar to choose its spot."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En una esquina, Coucou flota sobre tu escritorio y se abre desde ahí. También puedes arrastrar a Mochi cerca de una esquina de la pantalla, o devolverlo arriba en el centro. En la barra de menús, se abre con un clic."
+            "value" : "En una esquina, Coucou flota sobre tu escritorio y se abre desde ahí. También puedes arrastrar a Mochi cerca de una esquina de la pantalla, o devolverlo arriba en el centro. En la barra de menús, se abre con un clic. Mantén ⌘ y arrastra la píldora por la barra de menús para elegir su sitio."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dans un coin, Coucou flotte sur ton bureau et s’ouvre depuis ce coin. Tu peux aussi glisser Mochi près d’un coin de l’écran, ou le ramener en haut au centre. Dans la barre des menus, un clic l’ouvre."
+            "value" : "Dans un coin, Coucou flotte sur ton bureau et s’ouvre depuis ce coin. Tu peux aussi glisser Mochi près d’un coin de l’écran, ou le ramener en haut au centre. Dans la barre des menus, un clic l’ouvre. Maintiens ⌘ et fais glisser la pilule le long de la barre des menus pour choisir sa place."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "कोने में Coucou आपके डेस्कटॉप पर तैरता है और वहीं से खुलता है। आप Mochi को स्क्रीन के किसी कोने के पास खींच सकते हैं, या वापस ऊपर बीच में ला सकते हैं। मेन्यू बार में क्लिक करने पर खुलता है।"
+            "value" : "कोने में Coucou आपके डेस्कटॉप पर तैरता है और वहीं से खुलता है। आप Mochi को स्क्रीन के किसी कोने के पास खींच सकते हैं, या वापस ऊपर बीच में ला सकते हैं। मेन्यू बार में क्लिक करने पर खुलता है। ⌘ दबाकर पिल को मेन्यू बार में खींचकर उसकी जगह चुनें।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Di sudut, Coucou melayang di atas desktop dan terbuka dari sana. Kamu juga bisa menyeret Mochi ke dekat sudut layar, atau kembali ke atas tengah. Di bilah menu, satu klik membukanya."
+            "value" : "Di sudut, Coucou melayang di atas desktop dan terbuka dari sana. Kamu juga bisa menyeret Mochi ke dekat sudut layar, atau kembali ke atas tengah. Di bilah menu, satu klik membukanya. Tahan ⌘ dan seret pil di sepanjang bilah menu untuk memilih tempatnya."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "隅に置くと、Coucou はデスクトップの上に浮かび、そこから開きます。Mochi を画面の隅の近くへドラッグしたり、上部中央へ戻したりすることもできます。 メニューバーではクリックで開きます。"
+            "value" : "隅に置くと、Coucou はデスクトップの上に浮かび、そこから開きます。Mochi を画面の隅の近くへドラッグしたり、上部中央へ戻したりすることもできます。 メニューバーではクリックで開きます。 ⌘を押しながらピルをメニューバーに沿ってドラッグすると、場所を選べます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "모서리에 두면 Coucou가 데스크톱 위에 떠 있고 그 자리에서 열려요. Mochi를 화면 모서리 근처로 끌어다 놓거나 상단 가운데로 다시 옮길 수도 있어요. 메뉴 막대에서는 클릭으로 열려요."
+            "value" : "모서리에 두면 Coucou가 데스크톱 위에 떠 있고 그 자리에서 열려요. Mochi를 화면 모서리 근처로 끌어다 놓거나 상단 가운데로 다시 옮길 수도 있어요. 메뉴 막대에서는 클릭으로 열려요. ⌘를 누른 채 알약을 메뉴 막대를 따라 끌어 자리를 정할 수 있어요."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Num canto, o Coucou flutua sobre a sua área de trabalho e abre a partir dali. Você também pode arrastar o Mochi para perto de um canto da tela, ou de volta ao centro, no alto. Na barra de menus, um clique abre."
+            "value" : "Num canto, o Coucou flutua sobre a sua área de trabalho e abre a partir dali. Você também pode arrastar o Mochi para perto de um canto da tela, ou de volta ao centro, no alto. Na barra de menus, um clique abre. Segure ⌘ e arraste a pílula pela barra de menus para escolher o lugar."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "В углу Coucou парит над рабочим столом и открывается оттуда. Можно также перетащить Mochi к углу экрана или обратно наверх по центру. В панели меню открывается по щелчку."
+            "value" : "В углу Coucou парит над рабочим столом и открывается оттуда. Можно также перетащить Mochi к углу экрана или обратно наверх по центру. В панели меню открывается по щелчку. Удерживай ⌘ и тащи пилюлю вдоль панели меню, чтобы выбрать место."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "เมื่ออยู่ที่มุม Coucou จะลอยอยู่เหนือเดสก์ท็อปและเปิดจากตรงนั้น คุณยังลาก Mochi ไปใกล้มุมจอ หรือกลับไปด้านบนตรงกลางได้ด้วย เมื่ออยู่ที่แถบเมนู จะเปิดด้วยการคลิก"
+            "value" : "เมื่ออยู่ที่มุม Coucou จะลอยอยู่เหนือเดสก์ท็อปและเปิดจากตรงนั้น คุณยังลาก Mochi ไปใกล้มุมจอ หรือกลับไปด้านบนตรงกลางได้ด้วย เมื่ออยู่ที่แถบเมนู จะเปิดด้วยการคลิก กด ⌘ ค้างไว้แล้วลากแคปซูลไปตามแถบเมนูเพื่อเลือกตำแหน่ง"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bir köşedeyken Coucou masaüstünün üzerinde süzülür ve oradan açılır. Mochi’yi ekranın bir köşesine yakın sürükleyebilir ya da üst ortaya geri getirebilirsin. Menü çubuğunda tıklayınca açılır."
+            "value" : "Bir köşedeyken Coucou masaüstünün üzerinde süzülür ve oradan açılır. Mochi’yi ekranın bir köşesine yakın sürükleyebilir ya da üst ortaya geri getirebilirsin. Menü çubuğunda tıklayınca açılır. Yerini seçmek için ⌘'yi basılı tutup kapsülü menü çubuğunda sürükle."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放在角落时，Coucou 会浮在桌面上并从那里展开。你也可以把 Mochi 拖到屏幕角落附近，或拖回顶部中间。 在菜单栏中，点击即可展开。"
+            "value" : "放在角落时，Coucou 会浮在桌面上并从那里展开。你也可以把 Mochi 拖到屏幕角落附近，或拖回顶部中间。 在菜单栏中，点击即可展开。 按住 ⌘ 沿菜单栏拖动胶囊即可选择位置。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放在角落時，Coucou 會浮在桌面上並從那裡展開。你也可以把 Mochi 拖到螢幕角落附近，或拖回頂部中間。 在選單列中，點一下即可展開。"
+            "value" : "放在角落時，Coucou 會浮在桌面上並從那裡展開。你也可以把 Mochi 拖到螢幕角落附近，或拖回頂部中間。 在選單列中，點一下即可展開。 按住 ⌘ 沿選單列拖動膠囊即可選擇位置。"
           }
         }
       }

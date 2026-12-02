@@ -142,11 +142,15 @@ enum IslandPlacement: String, CaseIterable, Sendable {
         case .bottomLeft:  return CGPoint(x: visible.minX + m - s, y: visible.minY + m)
         case .bottomRight: return CGPoint(x: visible.maxX - m + s - panelSize.width, y: visible.minY + m)
         case .menuBar:
-            // Held by the top right, without the corner's margins: the panel's top edge is the
-            // menu bar's bottom edge, and the island inside (held by the panel's top right,
-            // `side` from the edge) ends where the system's menu bar items begin.
+            // Held by the top right, without the corner's margins: the island inside (held by
+            // the panel's top right, `side` from the edge) ends where the system's menu bar
+            // items begin. The resting pill sits INSIDE the menu bar row, centred in it —
+            // a black capsule among the icons; the open island hangs below the bar (the
+            // controller then drops the panel by the bar's height, see syncMenuBarPanel).
+            let barHeight = max(Self.pillHeight, screen.maxY - visible.maxY)
+            let pillTop = screen.maxY - (barHeight - Self.pillHeight) / 2
             return CGPoint(x: screen.maxX - Self.statusRightInset + s - panelSize.width,
-                           y: visible.maxY - panelSize.height)
+                           y: pillTop - panelSize.height)
         }
     }
 
