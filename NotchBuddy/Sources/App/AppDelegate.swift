@@ -183,6 +183,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.action = #selector(statusItemClicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         syncMenuBarMochi()
+        // A health check: on some launches the item's window never comes up (it renders
+        // nothing and takes no room). Log it; recreate the item once if so.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let item = self.statusItem, let button = item.button else { return }
+                let frame = button.window?.frame
+                appendAppLog("nb.log", "[MenuBar] +2s window \(frame.map { "\($0.origin.x),\($0.origin.y) \($0.size.width)x\($0.size.height)" } ?? "nil"), subviews \(button.subviews.count), length \(item.length)")
+                if frame == nil || frame?.width == 0 {
+                    appendAppLog("nb.log", "[MenuBar] item has no window: recreating")
+                    NSStatusBar.system.removeStatusItem(item)
+                    self.setupMenuBarItem()
+                }
+            }
+        }
         placementWatch = AppState.shared.$islandPlacement
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -218,7 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 host.frame = NSRect(x: 0, y: 0, width: side, height: NSStatusBar.system.thickness)
                 host.autoresizingMask = [.width, .height]
                 button.addSubview(host)
-                appendAppLog("nb.log", "[MenuBar] Mochi hosted in the item (\(Int(side))×\(Int(NSStatusBar.system.thickness)), subviews \(button.subviews.count))")
+                appendAppLog("nb.log", "[MenuBar] Mochi hosted in the item (\(Int(side))×\(Int(NSStatusBar.system.thickness)), subviews \(button.subviews.count), window \(button.window?.frame ?? .zero))")
             }
         } else {
             appendAppLog("nb.log", "[MenuBar] static icon (placement \(AppState.shared.islandPlacement.rawValue))")
