@@ -183,20 +183,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.action = #selector(statusItemClicked)
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         syncMenuBarMochi()
-        // A health check: on some launches the item's window never comes up (it renders
-        // nothing and takes no room). Log it; recreate the item once if so.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, let item = self.statusItem, let button = item.button else { return }
-                let frame = button.window?.frame
-                appendAppLog("nb.log", "[MenuBar] +2s window \(frame.map { "\($0.origin.x),\($0.origin.y) \($0.size.width)x\($0.size.height)" } ?? "nil"), subviews \(button.subviews.count), length \(item.length)")
-                if frame == nil || frame?.width == 0 {
-                    appendAppLog("nb.log", "[MenuBar] item has no window: recreating")
-                    NSStatusBar.system.removeStatusItem(item)
-                    self.setupMenuBarItem()
-                }
-            }
-        }
+        // A health check: on some launches (the bar hidden — a fullscreen space, the screen
+        // asleep) the item's window comes up with zero height and never wakes: the item then
+        // renders nothing and takes no room. Recreate the item a few times if it stays flat.
+        if menuBarFixTicks.isEmpty { menuBarFixTicks = [2, 6, 12, 20, 30, 45] }
+        scheduleMenuBarFixCheck()
         placementWatch = AppState.shared.$islandPlacement
             .removeDuplicates()
             .receive(on: RunLoop.main)
@@ -269,6 +260,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// open island drops under it). nil on systems that draw the bar themselves; the saved
     /// inset anchors the island then.
     var statusItemAnchorX: CGFloat? { statusItem?.button?.window?.frame.maxX }
+
+    /// Remaining health-check moments (seconds after the item was installed): a flat item
+    /// (window of zero height) is recreated at each of them until it stands up.
+    private var menuBarFixTicks: [Double] = []
+
+    private func scheduleMenuBarFixCheck() {
+        guard let delay = menuBarFixTicks.first else { return }
+        menuBarFixTicks.removeFirst()
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            MainActor.assumeIsolated { self?.menuBarHealthCheck() }
+        }
+    }
+
+    private func menuBarHealthCheck() {
+        guard let item = statusItem, let button = item.button else { return }
+        let frame = button.window?.frame
+        let flat = frame == nil || frame?.height == 0 || frame?.width == 0
+        appendAppLog("nb.log", "[MenuBar] check: window \(frame.map { "\($0.origin.x),\($0.origin.y) \($0.size.width)x\($0.size.height)" } ?? "nil"), length \(item.length)\(flat ? " — FLAT, recreating" : "")")
+        guard flat, let old = statusItem else { return }
+        NSStatusBar.system.removeStatusItem(old)
+        setupMenuBarItem()
+    }
 
     #if !APPSTORE
     /// Blue Mochi in the menu bar while a new Coucou waits, like the one in the notch; the usual
