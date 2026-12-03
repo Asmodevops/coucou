@@ -128,7 +128,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func setupMenuBarItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        guard let button = statusItem?.button else { return }
+        guard let button = statusItem?.button else {
+            // Seen on some systems when the item is created before the bar is ready: retry
+            // once on the next tick instead of staying invisible for the whole session.
+            appendAppLog("nb.log", "[MenuBar] status item button is nil, retry in 1 s")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, self.statusItem?.button == nil else { return }
+                    NSStatusBar.system.removeStatusItem(self.statusItem!)
+                    self.setupMenuBarItem()
+                }
+            }
+            return
+        }
+        appendAppLog("nb.log", "[MenuBar] item created, button ok")
         button.image = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Coucou")
         button.image?.size = NSSize(width: 24, height: 18)
         button.image?.accessibilityDescription = "Coucou"
@@ -191,7 +204,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// slot, so the other icons shift around him and the usual ⌘-drag sorts them. Everywhere
     /// else the item is the usual static icon.
     private func syncMenuBarMochi() {
-        guard let statusItem, let button = statusItem.button else { return }
+        guard let statusItem, let button = statusItem.button else {
+            appendAppLog("nb.log", "[MenuBar] sync skipped: item or button nil (placement \(AppState.shared.islandPlacement.rawValue))")
+            return
+        }
         if AppState.shared.islandPlacement == .menuBar {
             let side = NSStatusBar.system.thickness + 4
             if statusItem.length != side { statusItem.length = side }
@@ -202,8 +218,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 host.frame = NSRect(x: 0, y: 0, width: side, height: NSStatusBar.system.thickness)
                 host.autoresizingMask = [.width, .height]
                 button.addSubview(host)
+                appendAppLog("nb.log", "[MenuBar] Mochi hosted in the item (\(Int(side))×\(Int(NSStatusBar.system.thickness)), subviews \(button.subviews.count))")
             }
         } else {
+            appendAppLog("nb.log", "[MenuBar] static icon (placement \(AppState.shared.islandPlacement.rawValue))")
             if button.subviews.first is MochiStatusBarHostView {
                 button.subviews.forEach { $0.removeFromSuperview() }
             }
@@ -487,14 +505,12 @@ struct MochiStatusBarView: View {
     @ObservedObject var state: AppState
 
     var body: some View {
-        GeometryReader { geo in
-            let side = min(geo.size.width, geo.size.height / 0.6)
-            BotCanvasView(state: state, particleOverhang: 0, paused: state.mochiOnDesktop)
-                .frame(width: side, height: side)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .clipped()
-        }
-        .accessibilityLabel("Coucou")
+        // Fixed canvas (a GeometryReader once collapsed to zero inside the status button):
+        // the bot takes the middle of the bar's height, like a menu bar icon.
+        BotCanvasView(state: state, particleOverhang: 0, paused: state.mochiOnDesktop)
+            .frame(width: 32, height: 32)
+            .frame(height: NSStatusBar.system.thickness, alignment: .center)
+            .clipped()
     }
 }
 
