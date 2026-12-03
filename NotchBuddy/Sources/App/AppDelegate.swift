@@ -5,8 +5,9 @@ import SwiftUI
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItem: NSStatusItem?
-    /// The pill in the menu bar (IslandPlacement.menuBar) replaces this icon: hidden then,
-    /// Coucou's presence is the pill itself (its right-click menu shows the same actions).
+    /// The menu, shown on a right-click on Mochi (a left-click opens the island).
+    private var statusMenu: NSMenu?
+    /// Keeps the menu bar item in step with the placement (Mochi inside it ↔ the static icon).
     private var placementWatch: AnyCancellable?
     private(set) var islandController: IslandWindowController?
     private var demoMenuItem: NSMenuItem?
@@ -161,13 +162,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(withTitle: NSLocalizedString("Quit", comment: ""), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
 
-        statusItem?.menu = menu
-        statusItem?.isVisible = AppState.shared.islandPlacement != .menuBar
+        statusItem?.menu = nil
+        statusMenu = menu
+        // A click: the island opens under Mochi (left), the menu shows (right). The system
+        // reserves the item a real slot in the bar, so the icons shift around him.
+        button.target = self
+        button.action = #selector(statusItemClicked)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        syncMenuBarMochi()
         placementWatch = AppState.shared.$islandPlacement
             .removeDuplicates()
             .receive(on: RunLoop.main)
-            .sink { [weak self] placement in
-                MainActor.assumeIsolated { self?.statusItem?.isVisible = placement != .menuBar }
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncMenuBarMochi() }
             }
 
         #if !APPSTORE
@@ -180,11 +187,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         #endif
     }
 
+    /// In the menu bar placement Mochi lives INSIDE this item — the system reserves him a real
+    /// slot, so the other icons shift around him and the usual ⌘-drag sorts them. Everywhere
+    /// else the item is the usual static icon.
+    private func syncMenuBarMochi() {
+        guard let statusItem, let button = statusItem.button else { return }
+        if AppState.shared.islandPlacement == .menuBar {
+            let side = NSStatusBar.system.thickness + 4
+            if statusItem.length != side { statusItem.length = side }
+            button.image = nil
+            if !(button.subviews.first is MochiStatusBarHostView) {
+                button.subviews.forEach { $0.removeFromSuperview() }
+                let host = MochiStatusBarHostView(
+                    frame: NSRect(x: 0, y: 0, width: side, height: NSStatusBar.system.thickness))
+                host.autoresizingMask = [.width, .height]
+                host.rootView = MochiStatusBarView(state: AppState.shared)
+                button.addSubview(host)
+            }
+        } else {
+            if button.subviews.first is MochiStatusBarHostView {
+                button.subviews.forEach { $0.removeFromSuperview() }
+            }
+            if statusItem.length != NSStatusItem.variableLength {
+                statusItem.length = NSStatusItem.variableLength
+            }
+            if button.image == nil {
+                let icon = NSImage(named: "MenuBarIcon") ?? NSImage(systemSymbolName: "circle.fill", accessibilityDescription: "Coucou")
+                icon?.size = NSSize(width: 24, height: 18)
+                icon?.isTemplate = true
+                icon?.accessibilityDescription = "Coucou"
+                button.image = icon
+            }
+        }
+    }
+
+    @objc private func statusItemClicked() {
+        guard let statusItem else { return }
+        if statusItem.menu != nil { return }   // the synthetic click while the menu shows
+        guard let event = NSApp.currentEvent else { return }
+        if event.type == .rightMouseUp, let statusMenu {
+            statusItem.menu = statusMenu
+            statusItem.button?.performClick(nil)
+            DispatchQueue.main.async { statusItem.menu = nil }
+        } else {
+            islandController?.toggleFromStatusBar()
+        }
+    }
+
+    /// The right edge of the item Mochi lives in, when the system exposes it as a window (the
+    /// open island drops under it). nil on systems that draw the bar themselves; the saved
+    /// inset anchors the island then.
+    var statusItemAnchorX: CGFloat? { statusItem?.button?.window?.frame.maxX }
+
     #if !APPSTORE
     /// Blue Mochi in the menu bar while a new Coucou waits, like the one in the notch; the usual
-    /// template icon (black or white with the menu bar) otherwise.
+    /// template icon (black or white with the menu bar) otherwise. Skipped while the live Mochi
+    /// sits in the item (menu bar placement): he turns blue on his own through his state.
     private func setMenuBarUpdateHint(_ on: Bool) {
         guard let button = statusItem?.button else { return }
+        guard !(button.subviews.first is MochiStatusBarHostView) else { return }
         let size = NSSize(width: 24, height: 18)
         guard on, let base = NSImage(named: "MenuBarIcon"),
               let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
@@ -417,3 +478,26 @@ extension AppDelegate: NSMenuDelegate {
         #endif
     }
 }
+
+// MARK: - Live Mochi in the menu bar item
+
+/// The live Mochi inside the menu bar item (IslandPlacement.menuBar): the same canvas the
+/// notch draws — his eyes follow the cursor, his state colours him, an agent's badge shows.
+/// Drawn straight on the bar, like a template icon; best on a dark bar (Mochi is cream).
+struct MochiStatusBarView: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        GeometryReader { geo in
+            let side = min(geo.size.width, geo.size.height / 0.6)
+            BotCanvasView(state: state, particleOverhang: 0, paused: state.mochiOnDesktop)
+                .frame(width: side, height: side)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+        }
+        .accessibilityLabel("Coucou")
+    }
+}
+
+/// The AppKit host the status item's button keeps; rebuilt only when the placement changes.
+final class MochiStatusBarHostView: NSHostingView<MochiStatusBarView> {}

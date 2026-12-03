@@ -15,7 +15,7 @@ Comes out with Botan, the device, and the iPhone app's 3.0 on the App Store (Cou
 
 ## Unreleased
 
-- **Mochi in the menu bar** *(fork build)* — Settings → General → Island position → **Menu bar**: Coucou leaves the notch for a small pill hanging under the menu bar, its right edge where the system icons begin (it follows them when they come and go). The pill is the island's resting form: Mochi alone in it, his eyes and states as everywhere, and a click on it (never a hover) opens the island downwards from under the icons, Mochi in his corner with the other pills around him. Right-clicking the pill shows Open, Settings and Quit (the app's own menu bar icon hides while the pill is out). Dragging Mochi away near a corner moves the island there, as before
+- **Mochi in the menu bar** *(fork build)* — Settings → General → Island position → **Menu bar**: Mochi moves out of the notch into a **real menu bar item** — the system reserves him a slot, so the icons shift around him, the usual ⌘-drag sorts them, and he stays animated the whole time (eyes on the cursor, state colours, agent badges). A left-click opens the island right under him (a click on an open one folds it), a right-click shows Coucou's menu (Open, Settings, Quit, and the rest). Approvals pop under him the same way. Set the item's place by dragging it like any menu bar icon; the island follows the item on systems that tell where it stands, and falls back to the last remembered spot otherwise. Every launch-time CloudKit use is now guarded by the iCloud entitlements, so unsigned CI builds don't crash (the iPhone link just stays off)
 
 ## 0.9.1 — December 1, 2026
 
