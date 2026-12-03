@@ -198,10 +198,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.image = nil
             if !(button.subviews.first is MochiStatusBarHostView) {
                 button.subviews.forEach { $0.removeFromSuperview() }
-                let host = MochiStatusBarHostView(
-                    frame: NSRect(x: 0, y: 0, width: side, height: NSStatusBar.system.thickness))
+                let host = MochiStatusBarHostView(rootView: MochiStatusBarView(state: AppState.shared))
+                host.frame = NSRect(x: 0, y: 0, width: side, height: NSStatusBar.system.thickness)
                 host.autoresizingMask = [.width, .height]
-                host.rootView = MochiStatusBarView(state: AppState.shared)
                 button.addSubview(host)
             }
         } else {
